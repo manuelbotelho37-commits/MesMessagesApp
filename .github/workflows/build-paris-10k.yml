@@ -1,0 +1,38 @@
+name: 10K Paris Android
+on:
+  push:
+    branches: [paris-10k]
+    paths: ['paris-10k/app/**', 'paris-10k/*.gradle', '.github/workflows/build-paris-10k.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: paris-10k-build
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Compile 10K Paris
+        run: gradle -p paris-10k --no-daemon assembleRelease
+      - name: Publish installer
+        run: |
+          cp paris-10k/app/build/outputs/apk/release/app-release.apk 10K-Paris.apk
+          gh release view paris-10k-apk >/dev/null 2>&1 || gh release create paris-10k-apk --target paris-10k --title "10K Paris" --notes "Appli 10K Paris. Elle se met à jour toute seule à chaque ouverture."
+          gh release upload paris-10k-apk 10K-Paris.apk --clobber
